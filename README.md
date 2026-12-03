@@ -39,14 +39,38 @@ keeps going and leaves nothing behind — so the stretch between turns is a hole
 the real clock attached:
 
 ```
-- 2026-12-01 20:50:23  (255.5, 258.4) · walked 30.1 · places found 2 · 120 people, 60 cars
-- 2026-12-01 20:50:45  (255.5, 241.92) · walked 46.9 · places found 2 · 120 people, 60 cars
-- 2026-12-01 20:51:05  (255.5, 258.4) · walked 63.4 · places found 2 · 120 people, 60 cars
-- 2026-12-01 20:51:24  (255.5, 271.2) · walked 76.2 · places found 2 · 120 people, 60 cars
+- 2026-12-01 20:50:23  (255.5, 258.4) · walked 30.1 · places found 2 · 120 people, 60 cars · decided 6.4s earlier
+- 2026-12-01 20:50:45  (255.5, 241.92) · walked 46.9 · places found 2 · 120 people, 60 cars · decided 5.1s earlier
+- 2026-12-01 20:51:05  (255.5, 258.4) · walked 63.4 · places found 2 · 120 people, 60 cars · decided 7.9s earlier
+- 2026-12-01 20:51:24  (255.5, 271.2) · walked 76.2 · places found 2 · 120 people, 60 cars · decided 4.7s earlier
 ```
 
 It is not a claim that anything is conscious in the gap. It is the smaller, checkable claim: **the
 stretch where nobody is looking now has a trace instead of a hole.**
+
+### Two timestamps, because there are two moments
+
+A record carries `decided` and `read` (and `gap_s`, the distance between them). One clock cannot answer
+both questions, and the difference is not cosmetic: holding a key for up to nine seconds means the world
+recorded is up to seven units — more than a cell — from the world that was acted in.
+
+```
+{"decided": "2026-12-01 20:50:17-0600", "read": "2026-12-01 20:50:23-0600", "gap_s": 6.4, ...}
+```
+
+`clock` is kept as an alias of `read` so older journals and readers still parse.
+
+### A failed read raises; it does not become a row
+
+The first version wrote `state() or {}`. When the read failed, the loop recorded a row of nulls and kept
+walking blind: fifty observations in the journal, twenty-two of them real, and the heartbeat perfectly
+healthy the whole time. A monitor that reports "nothing changed" when it is dead is worse than no monitor.
+
+`test_record.py` proves both properties and needs no browser:
+
+```bash
+python3 test_record.py
+```
 
 ## Run it
 

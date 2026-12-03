@@ -47,8 +47,8 @@ import urllib.request
 
 try:
     import websocket
-except ImportError:
-    sys.exit("needs websocket-client:  pip install websocket-client")
+except ImportError:  # only needed once a browser is actually being driven
+    websocket = None
 
 HERE = pathlib.Path(__file__).resolve().parent
 OUT = HERE / "journal"
@@ -89,6 +89,8 @@ class World:
         return pages[0]["webSocketDebuggerUrl"]
 
     def connect(self):
+        if websocket is None:
+            raise RuntimeError("needs websocket-client:  pip install websocket-client")
         self.ws = websocket.create_connection(self._ws_url(), suppress_origin=True, timeout=40)
         self.cmd("Runtime.enable")
         self.cmd("Page.enable")
@@ -127,12 +129,24 @@ class World:
                  "windowsVirtualKeyCode": ord(key.upper()), "nativeVirtualKeyCode": ord(key.upper())})
 
 
-def record(s: dict, went: str) -> dict:
-    return {"clock": time.strftime("%Y-%m-%d %H:%M:%S%z"), "went": went,
+def record(s: dict, went: str, decided_at: float, read_at: float) -> dict:
+    """One observation. Two timestamps, because they are two different moments.
+
+    `decided` is when the action began; `read` is when the world was read. The gap between them is
+    how far the world moved while the action was still in progress, so it is a field rather than a
+    subtraction someone has to remember to do. `clock` is kept as an alias of `read` so older
+    journals and readers still parse.
+    """
+    return {"decided": time.strftime("%Y-%m-%d %H:%M:%S%z", time.localtime(decided_at)),
+            "read": time.strftime("%Y-%m-%d %H:%M:%S%z", time.localtime(read_at)),
+            "clock": time.strftime("%Y-%m-%d %H:%M:%S%z", time.localtime(read_at)),
+            "gap_s": round(read_at - decided_at, 2),
+            "went": went,
             "x": s.get("x"), "y": s.get("y"), "yaw": s.get("yaw"),
             "walked": s.get("walked"), "game_time": s.get("t"),
             "district": s.get("district"), "found": s.get("found"),
             "peds": s.get("peds"), "cars": s.get("cars")}
+
 
 
 def write(rec: dict) -> None:
@@ -140,10 +154,11 @@ def write(rec: dict) -> None:
     with JOURNAL.open("a", encoding="utf-8") as fh:
         fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
     with HUMAN.open("a", encoding="utf-8") as fh:
-        fh.write(f"- **{rec['clock']}** — ({rec['x']}, {rec['y']})"
+        fh.write(f"- **{rec['read']}** — ({rec['x']}, {rec['y']})"
                  f"{' · ' + rec['district'] if rec.get('district') else ''}"
                  f" · walked {rec['walked']} · places found {rec['found']}"
-                 f" · {rec['peds']} people, {rec['cars']} cars\n")
+                 f" · {rec['peds']} people, {rec['cars']} cars"
+                 f" · decided {rec['gap_s']}s earlier\n")
     BEAT.write_text(str(time.time()))
 
 
@@ -193,11 +208,13 @@ def main() -> int:
     while True:
         try:
             code, key = random.choice(KEYS)
+            decided_at = time.time()
             w.press(code, key, random.uniform(4.0, 9.0))
             s = w.ev(STATE_EXPR)
+            read_at = time.time()
             if not s:
                 raise RuntimeError("no state")
-            rec = record(s, key.upper())
+            rec = record(s, key.upper(), decided_at, read_at)
             write(rec)
             print(f"{rec['clock']}  {rec['went']}  ({rec['x']}, {rec['y']})  "
                   f"{rec['district'] or ''}  walked={rec['walked']}", flush=True)
